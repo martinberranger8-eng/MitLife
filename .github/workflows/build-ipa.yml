@@ -236,26 +236,25 @@ jobs:
           if [ -z "$UNITY_CLI" ]; then
             UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
           fi
+          echo "Unity CLI: $UNITY_CLI"
 
-          # Copier le fichier de licence
+          # Copier le fichier de licence .ulf
           echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Essayer d'activer via Unity CLI auth login
-          echo "=== Activation via Unity CLI auth ==="
-          "$UNITY_CLI" auth login --email "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 || true
+          # Authentification non-interactive via CLI
+          echo "=== Auth login non-interactive ==="
+          echo "$UNITY_EMAIL"
+          echo "$UNITY_PASSWORD" | "$UNITY_CLI" auth login --non-interactive 2>&1 || true
 
-          # Essayer l'activation via Unity batchmode
-          echo "=== Activation via Unity batchmode ==="
-          "$UNITY_PATH" \
-            -batchmode \
-            -quit \
-            -nographics \
-            -logFile Build/UnityActivate.log \
-            -username "$UNITY_EMAIL" \
-            -password "$UNITY_PASSWORD"
-          echo "Activation exit code: $?"
+          # Activer la licence via CLI
+          echo "=== License activate ==="
+          "$UNITY_CLI" license activate --non-interactive 2>&1 || true
+
+          # Vérifier le statut de la licence
+          echo "=== License status ==="
+          "$UNITY_CLI" license status 2>&1 || true
 
       - name: Build Unity iOS Project
         run: |
