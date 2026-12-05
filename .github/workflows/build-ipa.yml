@@ -74,6 +74,22 @@ jobs:
           echo "=== Vérification ==="
           ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
 
+      - name: Fix DNS for Unity CDN
+        run: |
+          # Forcer la résolution DNS via /etc/hosts (les runners macOS arm64 ont des soucis de DNS avec Akamai CDN)
+          sudo sh -c 'echo "23.11.207.140 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.11.207.143 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.68 download.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.93 download.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.219.157.22 unity.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.219.157.24 unity.com" >> /etc/hosts'
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+          # Vérification
+          echo "=== Résolution test ==="
+          nslookup public-cdn.cloud.unity3d.com
+          nslookup download.unity3d.com
+
       - name: Install Unity Editor via Unity Hub
         run: |
           export UNITY_HUB="/Applications/Unity Hub.app/Contents/MacOS/UnityHub"
