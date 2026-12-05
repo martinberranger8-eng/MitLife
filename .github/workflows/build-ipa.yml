@@ -155,12 +155,16 @@ jobs:
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Installer Unity 6000.3.9f1 via Unity Hub CLI
+          # Installer Unity 6000.3.9f1 via Unity Hub CLI (--headless syntax)
           echo "=== Installation Unity 6000.3.9f1 ==="
-          "$UNITY_HUB" install --unityVersion 6000.3.9f1 --password "$UNITY_PASSWORD" --email "$UNITY_EMAIL" --accept-licenses --id 6000.3.9f1
+          "$UNITY_HUB" -- --headless install --version 6000.3.9f1 -a arm64
+
+          # Installer le module iOS
+          echo "=== Installation module iOS ==="
+          "$UNITY_HUB" -- --headless install-modules --version 6000.3.9f1 -m ios -a arm64
 
           # Vérifier l'installation
-          "$UNITY_HUB" locate --version 6000.3.9f1
+          "$UNITY_HUB" -- --headless locate --version 6000.3.9f1
 
       - name: Accept Xcode Licenses & Setup
         run: |
@@ -169,7 +173,7 @@ jobs:
 
       - name: Build Unity iOS Project
         run: |
-          UNITY_PATH=$(/Applications/Unity\ Hub.app/Contents/MacOS/Unity\ Hub locate --version 6000.3.9f1 2>/dev/null | tail -1)
+          UNITY_PATH=$(/Applications/Unity\ Hub.app/Contents/MacOS/Unity\ Hub -- --headless locate --version 6000.3.9f1 2>/dev/null | tail -1)
           echo "Using Unity at: $UNITY_PATH"
 
           "$UNITY_PATH/Contents/MacOS/Unity" \
