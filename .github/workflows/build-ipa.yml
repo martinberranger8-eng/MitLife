@@ -17,27 +17,41 @@ on:
 
 jobs:
   download-unity-hub:
-    name: Download Unity Hub
+    name: Download & Extract Unity Hub
     runs-on: ubuntu-latest
     outputs:
       unity-hub-artifact: ${{ steps.download.outputs.artifact-name }}
     steps:
-      - name: Download Unity Hub
+      - name: Download & Extract Unity Hub
         id: download
         run: |
+          # Installer 7z pour extraire le DMG
+          sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full
+
           echo "=== Téléchargement Unity Hub sur Linux ==="
           curl -fSL --retry 5 --retry-delay 3 \
             -o /tmp/UnityHub.dmg \
             "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
 
-          ls -la /tmp/UnityHub.dmg
-          echo "artifact-name=unity-hub-dmg" >> $GITHUB_OUTPUT
+          echo "=== Extraction du DMG avec 7z ==="
+          rm -rf /tmp/unityhub-extract
+          7z x /tmp/UnityHub.dmg -o/tmp/unityhub-extract -y
+
+          echo "=== Contenu extrait ==="
+          ls -la /tmp/unityhub-extract/
+
+          echo "=== Création du zip ==="
+          cd /tmp/unityhub-extract
+          zip -r /tmp/unityhub.zip .
+
+          ls -la /tmp/unityhub.zip
+          echo "artifact-name=unity-hub-zip" >> $GITHUB_OUTPUT
 
       - name: Upload Unity Hub artifact
         uses: actions/upload-artifact@v4
         with:
-          name: unity-hub-dmg
-          path: /tmp/UnityHub.dmg
+          name: unity-hub-zip
+          path: /tmp/unityhub.zip
 
   build-ipa:
     name: Build iOS IPA
@@ -60,39 +74,32 @@ jobs:
       - name: Download Unity Hub artifact
         uses: actions/download-artifact@v4
         with:
-          name: unity-hub-dmg
-          path: /tmp/UnityHub.dmg
+          name: unity-hub-zip
+          path: /tmp/unityhub.zip
 
       - name: Install Unity Hub
         run: |
           echo "=== Installation Unity Hub ==="
-          # Monte le DMG avec sudo
-          sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
+          # Extraire le zip directement
+          rm -rf /tmp/unityhub-extract
+          mkdir -p /tmp/unityhub-extract
+          cd /tmp/unityhub-extract
+          unzip -q /tmp/unityhub.zip
 
-          # Parcourir /Volumes pour trouver le volume contenant Unity Hub.app
-          VOLUME=""
-          for vol in /Volumes/*; do
-            if [ -d "$vol/Unity Hub.app" ]; then
-              VOLUME="$vol"
-              break
-            fi
-          done
+          echo "=== Contenu extrait ==="
+          ls -la /tmp/unityhub-extract/
 
-          if [ -z "$VOLUME" ]; then
-            echo "=== Volumes disponibles ==="
-            ls /Volumes/
-            echo "=== Info DMG ==="
-            sudo hdiutil imageinfo /tmp/UnityHub.dmg 2>&1 || true
-            echo "=== Extraction avec 7z ==="
-            sudo 7z x /tmp/UnityHub.dmg -o/tmp/unityhub-extract -y
-            ls -la /tmp/unityhub-extract/
-            find /tmp/unityhub-extract -name "Unity Hub.app" -type d
+          # Trouver et copier l'app
+          APP_PATH=$(find /tmp/unityhub-extract -name "Unity Hub.app" -type d | head -1)
+          echo "App path: $APP_PATH"
+
+          if [ -z "$APP_PATH" ]; then
+            echo "=== Recherche récursive ==="
+            find /tmp/unityhub-extract -type f -name "*Unity*" | head -20
             exit 1
           fi
 
-          echo "Volume trouvé: $VOLUME"
-          sudo cp -R "$VOLUME/Unity Hub.app" /Applications/
-          sudo hdiutil detach "$VOLUME" -quiet
+          sudo cp -R "$APP_PATH" /Applications/
           sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
 
           echo "=== Vérification ==="
