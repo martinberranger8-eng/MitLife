@@ -19,7 +19,7 @@ jobs:
   build-ipa:
     name: Build iOS IPA
     runs-on: macos-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
 
     steps:
       - name: Checkout
@@ -33,9 +33,9 @@ jobs:
           restore-keys: |
             Library-ios-${{ runner.os }}-Unity6000.3.9f1-
 
-      - name: Install Unity Hub manually
+      - name: Install Unity Hub
         run: |
-          # Téléchargement direct de Unity Hub avec résolution d'IP forcée
+          # Téléchargement direct de Unity Hub avec résolution d'IP forcée (Akamai CDN)
           echo "=== Téléchargement Unity Hub ==="
           curl -fSL --retry 5 --retry-delay 3 \
             --resolve public-cdn.cloud.unity3d.com:443:23.11.232.183 \
@@ -49,35 +49,45 @@ jobs:
           sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
 
           echo "=== Vérification ==="
-          /Applications/Unity\ Hub.app/Contents/MacOS/UnityHub --version 2>/dev/null || echo "Unity Hub installed (version check optional)"
+          /Applications/Unity\ Hub.app/Contents/MacOS/UnityHub --version 2>/dev/null || echo "Unity Hub installed"
 
-      - name: Setup Unity (iOS)
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          unityVersion: 6000.3.9f1
-          targetPlatform: iOS
+      - name: Install Unity Editor via Unity Hub
+        run: |
+          # Configurer les credentials Unity
+          export UNITY_HUB="/Applications/Unity Hub.app/Contents/MacOS/UnityHub"
 
-      - name: Build Unity iOS Project
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          unityVersion: 6000.3.9f1
-          targetPlatform: iOS
-          buildMethod: -executeMethod MitLife.Editor.BuildMitLife.BuildIPABatch -batchmode -quit -nographics -projectPath .
+          # Copier le fichier de licence
+          echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          sudo mkdir -p /Library/Application\ Support/Unity
+          sudo cp /tmp/Unity_lic.ulf /Library/Application\ Support/Unity/Unity_lic.ulf
 
-      - name: Setup Xcode
+          # Installer Unity 6000.3.9f1 via Unity Hub CLI
+          echo "=== Installation Unity 6000.3.9f1 ==="
+          "$UNITY_HUB" install --unityVersion 6000.3.9f1 --password "$UNITY_PASSWORD" --email "$UNITY_EMAIL" --accept-licenses --id 6000.3.9f1
+
+          # Trouver le chemin d'installation de Unity
+          UNITY_PATH=$("$UNITY_HUB" locate --version 6000.3.9f1 2>/dev/null | tail -1)
+          echo "Unity path: $UNITY_PATH"
+
+      - name: Accept Xcode Licenses & Setup
         run: |
           sudo xcodebuild -license accept
           xcodebuild -downloadPlatform iOS
+
+      - name: Build Unity iOS Project
+        run: |
+          UNITY_PATH=$(/Applications/Unity\ Hub.app/Contents/MacOS/UnityHub locate --version 6000.3.9f1 2>/dev/null | tail -1)
+          echo "Using Unity at: $UNITY_PATH"
+
+          "$UNITY_PATH/Contents/MacOS/Unity" \
+            -projectPath . \
+            -executeMethod MitLife.Editor.BuildMitLife.BuildIPABatch \
+            -batchmode \
+            -quit \
+            -nographics \
+            -logFile Build/UnityBuild.log
+
+          echo "=== Build exit code: $? ==="
 
       - name: Build XCArchive & Export IPA
         run: |
