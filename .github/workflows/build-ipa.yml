@@ -16,9 +16,33 @@ on:
           - Release
 
 jobs:
+  download-unity-hub:
+    name: Download Unity Hub
+    runs-on: ubuntu-latest
+    outputs:
+      unity-hub-artifact: ${{ steps.download.outputs.artifact-name }}
+    steps:
+      - name: Download Unity Hub
+        id: download
+        run: |
+          echo "=== Téléchargement Unity Hub sur Linux ==="
+          curl -fSL --retry 5 --retry-delay 3 \
+            -o /tmp/UnityHub.dmg \
+            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+
+          ls -la /tmp/UnityHub.dmg
+          echo "artifact-name=unity-hub-dmg" >> $GITHUB_OUTPUT
+
+      - name: Upload Unity Hub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-hub-dmg
+          path: /tmp/UnityHub.dmg
+
   build-ipa:
     name: Build iOS IPA
     runs-on: macos-latest
+    needs: download-unity-hub
     timeout-minutes: 300
 
     steps:
@@ -33,52 +57,38 @@ jobs:
           restore-keys: |
             Library-ios-${{ runner.os }}-Unity6000.3.9f1-
 
+      - name: Download Unity Hub artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: unity-hub-dmg
+          path: /tmp/UnityHub.dmg
+
       - name: Install Unity Hub
         run: |
-          # Forcer la résolution DNS via /etc/hosts
-          sudo sh -c 'echo "23.11.232.183 public-cdn.cloud.unity3d.com" >> /etc/hosts'
-          sudo sh -c 'echo "23.11.232.165 public-cdn.cloud.unity3d.com" >> /etc/hosts'
-          sudo dscacheutil -flushcache
-          sudo killall -HUP mDNSResponder
-
-          # Tentative 1: téléchargement direct
-          echo "=== Tentative 1: curl direct ==="
-          if curl -fSL --retry 3 --retry-delay 2 -o /tmp/UnityHub.dmg \
-            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"; then
-            echo "Download OK"
-          else
-            echo "=== Tentative 2: brew cask ==="
-            brew install --cask unity-hub
-          fi
-
-          # Installation
-          if [ -f /tmp/UnityHub.dmg ]; then
-            sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
-            sudo cp -R "/Volumes/Unity Hub"/Unity\ Hub.app /Applications/
-            sudo hdiutil detach "/Volumes/Unity Hub" -quiet
-            sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
-          fi
+          echo "=== Installation Unity Hub ==="
+          sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
+          sudo cp -R "/Volumes/Unity Hub"/Unity\ Hub.app /Applications/
+          sudo hdiutil detach "/Volumes/Unity Hub" -quiet
+          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
 
           echo "=== Vérification ==="
-          ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed" || echo "Unity Hub NOT found"
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
 
       - name: Install Unity Editor via Unity Hub
         run: |
-          # Configurer les credentials Unity
           export UNITY_HUB="/Applications/Unity Hub.app/Contents/MacOS/UnityHub"
 
           # Copier le fichier de licence
           echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
-          sudo mkdir -p /Library/Application\ Support/Unity
-          sudo cp /tmp/Unity_lic.ulf /Library/Application\ Support/Unity/Unity_lic.ulf
+          sudo mkdir -p "/Library/Application Support/Unity"
+          sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
           # Installer Unity 6000.3.9f1 via Unity Hub CLI
           echo "=== Installation Unity 6000.3.9f1 ==="
           "$UNITY_HUB" install --unityVersion 6000.3.9f1 --password "$UNITY_PASSWORD" --email "$UNITY_EMAIL" --accept-licenses --id 6000.3.9f1
 
-          # Trouver le chemin d'installation de Unity
-          UNITY_PATH=$("$UNITY_HUB" locate --version 6000.3.9f1 2>/dev/null | tail -1)
-          echo "Unity path: $UNITY_PATH"
+          # Vérifier l'installation
+          "$UNITY_HUB" locate --version 6000.3.9f1
 
       - name: Accept Xcode Licenses & Setup
         run: |
