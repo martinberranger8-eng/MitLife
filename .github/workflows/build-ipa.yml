@@ -90,7 +90,7 @@ jobs:
           echo "=== Installation Unity Hub ==="
 
           # Vérifier si déjà installé
-          if [ -f "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" ]; then
+          if [ -f "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" ]; then
             echo "Unity Hub déjà installé, skip"
             exit 0
           fi
@@ -131,7 +131,7 @@ jobs:
           sudo chmod -R a+rx "/Applications/Unity Hub.app" 2>/dev/null || true
 
           echo "=== Vérification finale ==="
-          ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" && echo "Unity Hub installed"
 
       - name: Fix DNS for Unity CDN
         run: |
@@ -148,7 +148,7 @@ jobs:
 
       - name: Install Unity Editor via Unity Hub
         run: |
-          export UNITY_HUB="/Applications/Unity Hub.app/Contents/MacOS/UnityHub"
+          export UNITY_HUB="/Applications/Unity Hub.app/Contents/MacOS/Unity Hub"
 
           # Copier le fichier de licence
           echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
@@ -169,7 +169,7 @@ jobs:
 
       - name: Build Unity iOS Project
         run: |
-          UNITY_PATH=$(/Applications/Unity\ Hub.app/Contents/MacOS/UnityHub locate --version 6000.3.9f1 2>/dev/null | tail -1)
+          UNITY_PATH=$(/Applications/Unity\ Hub.app/Contents/MacOS/Unity\ Hub locate --version 6000.3.9f1 2>/dev/null | tail -1)
           echo "Using Unity at: $UNITY_PATH"
 
           "$UNITY_PATH/Contents/MacOS/Unity" \
