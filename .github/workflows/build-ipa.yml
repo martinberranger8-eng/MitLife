@@ -1,0 +1,86 @@
+name: Build MitLife IPA
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Type de build'
+        required: true
+        default: 'Debug'
+        type: choice
+        options:
+          - Debug
+          - Release
+
+jobs:
+  build-ipa:
+    name: Build iOS IPA
+    runs-on: macos-14
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-ios-${{ runner.os }}-Unity6000.3.9f1-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-ios-${{ runner.os }}-Unity6000.3.9f1-
+
+      - name: Setup Unity (iOS)
+        uses: game-ci/unity-builder@v4
+        with:
+          unityVersion: 6000.3.9f1
+          targetPlatform: iOS
+
+      - name: Build Unity iOS Project
+        uses: game-ci/unity-builder@v4
+        with:
+          unityVersion: 6000.3.9f1
+          targetPlatform: iOS
+          buildMethod: -executeMethod MitLife.Editor.BuildMitLife.BuildIPABatch -batchmode -quit -nographics -projectPath .
+
+      - name: Setup Xcode
+        run: |
+          sudo xcodebuild -license accept
+          xcodebuild -downloadPlatform iOS
+
+      - name: Build XCArchive & Export IPA
+        run: |
+          chmod +x Scripts/build_ios.sh
+          chmod +x Scripts/build_ios.sh
+          ./Scripts/build_ios.sh
+
+      - name: Upload IPA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MitLife-IPA
+          path: Build/MitLife.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Build Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Build-Logs
+          path: |
+            Build/*.log
+            Logs/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "=== Build Summary ==="
+          echo "Unity: 6000.3.9f1"
+          echo "Target: iOS"
+          echo "Build type: ${{ github.event.inputs.build_type || 'Release' }}"
+          echo "=== Done ==="
