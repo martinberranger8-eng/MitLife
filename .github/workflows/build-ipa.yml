@@ -145,6 +145,9 @@ jobs:
           # Domaine de licensing Unity
           sudo sh -c 'echo "34.136.31.158 license.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "34.136.31.158 activation.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "35.192.189.147 core.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.160.10.162 services.api.unity.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.123.148.224 api.unity.com" >> /etc/hosts'
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
           echo "DNS fix applied"
@@ -243,26 +246,19 @@ jobs:
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Installer expect pour automatiser l'authentification interactive
-          brew install expect 2>&1 | tail -2 || true
+          # Extraire le serial de la licence .ulf
+          echo "=== Analyse du fichier .ulf ==="
+          SERIAL=$(echo "$UNITY_LICENSE" | grep -oiP 'serial="[^"]*"' | head -1 | sed 's/serial="//;s/"//')
+          echo "Serial extrait: $SERIAL"
 
-          # Authentification interactive via expect
-          echo "=== Auth login via expect ==="
-          expect -c "
-            set timeout 60
-            spawn $UNITY_CLI auth login --non-interactive
-            expect {
-                \"Email:\" { send \"$UNITY_EMAIL\r\"; exp_continue }
-                \"Password:\" { send \"$UNITY_PASSWORD\r\"; exp_continue }
-                \"Enter\" { send \"\r\"; exp_continue }
-                timeout { exit 1 }
-                eof { exit 0 }
-            }
-          " 2>&1 || true
-
-          # Activer la licence via CLI
-          echo "=== License activate ==="
-          "$UNITY_CLI" license activate --non-interactive 2>&1 || true
+          # Essayer d'activer avec le serial
+          if [ -n "$SERIAL" ]; then
+            echo "=== License activate avec serial ==="
+            "$UNITY_CLI" license activate --serial "$SERIAL" --non-interactive 2>&1
+          else
+            echo "=== Aucun serial trouvé, tentative activation automatique ==="
+            "$UNITY_CLI" license activate --non-interactive 2>&1 || true
+          fi
 
           # Vérifier le statut de la licence
           echo "=== License status ==="
