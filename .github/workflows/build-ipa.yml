@@ -17,41 +17,22 @@ on:
 
 jobs:
   download-unity-hub:
-    name: Download & Extract Unity Hub
+    name: Download Unity Hub DMG
     runs-on: ubuntu-latest
-    outputs:
-      unity-hub-artifact: ${{ steps.download.outputs.artifact-name }}
     steps:
-      - name: Download & Extract Unity Hub
-        id: download
+      - name: Download Unity Hub DMG
         run: |
-          # Installer 7z pour extraire le DMG
-          sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full
-
-          echo "=== Téléchargement Unity Hub sur Linux ==="
+          echo "=== Téléchargement Unity Hub DMG sur Linux ==="
           curl -fSL --retry 5 --retry-delay 3 \
             -o /tmp/UnityHub.dmg \
             "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+          ls -la /tmp/UnityHub.dmg
 
-          echo "=== Extraction du DMG avec 7z ==="
-          rm -rf /tmp/unityhub-extract
-          7z x /tmp/UnityHub.dmg -o/tmp/unityhub-extract -y
-
-          echo "=== Contenu extrait ==="
-          ls -la /tmp/unityhub-extract/
-
-          echo "=== Création du zip ==="
-          cd /tmp/unityhub-extract
-          zip -r /tmp/unityhub.zip .
-
-          ls -la /tmp/unityhub.zip
-          echo "artifact-name=unity-hub-zip" >> $GITHUB_OUTPUT
-
-      - name: Upload Unity Hub artifact
+      - name: Upload Unity Hub DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: unity-hub-zip
-          path: /tmp/unityhub.zip
+          name: unity-hub-dmg
+          path: /tmp/UnityHub.dmg
 
   build-ipa:
     name: Build iOS IPA
@@ -71,43 +52,9 @@ jobs:
           restore-keys: |
             Library-ios-${{ runner.os }}-Unity6000.3.9f1-
 
-      - name: Download Unity Hub artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: unity-hub-zip
-          path: /tmp/unityhub.zip
-
-      - name: Install Unity Hub
-        run: |
-          echo "=== Installation Unity Hub ==="
-          # Extraire le zip directement
-          rm -rf /tmp/unityhub-extract
-          mkdir -p /tmp/unityhub-extract
-          cd /tmp/unityhub-extract
-          unzip -q /tmp/unityhub.zip
-
-          echo "=== Contenu extrait ==="
-          ls -la /tmp/unityhub-extract/
-
-          # Trouver et copier l'app
-          APP_PATH=$(find /tmp/unityhub-extract -name "Unity Hub.app" -type d | head -1)
-          echo "App path: $APP_PATH"
-
-          if [ -z "$APP_PATH" ]; then
-            echo "=== Recherche récursive ==="
-            find /tmp/unityhub-extract -type f -name "*Unity*" | head -20
-            exit 1
-          fi
-
-          sudo cp -R "$APP_PATH" /Applications/
-          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
-
-          echo "=== Vérification ==="
-          ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
-
       - name: Fix DNS for Unity CDN
         run: |
-          # Forcer la résolution DNS via /etc/hosts (les runners macOS arm64 ont des soucis de DNS avec Akamai CDN)
+          # Forcer la résolution DNS via /etc/hosts
           sudo sh -c 'echo "23.11.207.140 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.11.207.143 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.46.216.68 download.unity3d.com" >> /etc/hosts'
@@ -116,10 +63,32 @@ jobs:
           sudo sh -c 'echo "23.219.157.24 unity.com" >> /etc/hosts'
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
-          # Vérification (ne pas faire échouer l'étape si nslookup échoue)
-          echo "=== Résolution test ==="
-          nslookup public-cdn.cloud.unity3d.com || true
-          nslookup download.unity3d.com || true
+          echo "DNS fix applied"
+
+      - name: Install Unity Hub via brew
+        run: |
+          echo "=== Installation Unity Hub via brew ==="
+          brew install --cask unity-hub || echo "brew cask failed, will try manual DMG"
+
+          # Vérifier si Unity Hub est installé
+          if [ -f "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" ]; then
+            echo "Unity Hub installed via brew"
+          else
+            echo "=== Installation manuelle via DMG ==="
+            # Télécharger le DMG avec DNS corrigé
+            curl -fSL --retry 3 -o /tmp/UnityHub.dmg \
+              "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+
+            sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
+            VOLUME=$(ls -d /Volumes/* | grep -i unity | head -1)
+            echo "Volume: $VOLUME"
+            sudo cp -R "$VOLUME/Unity Hub.app" /Applications/
+            sudo hdiutil detach "$VOLUME" -quiet
+            sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
+          fi
+
+          echo "=== Vérification ==="
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
 
       - name: Install Unity Editor via Unity Hub
         run: |
