@@ -83,7 +83,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: unity-hub-tar
-          path: /tmp/unityhub.tar.gz
+          path: /tmp/unityhub-dl/
 
       - name: Download & Install Unity Hub
         run: |
@@ -96,13 +96,14 @@ jobs:
           fi
 
           echo "=== Vérification artifact ==="
-          ls -la /tmp/unityhub.tar.gz
-          file /tmp/unityhub.tar.gz
+          ls -la /tmp/unityhub-dl/
+          TAR_FILE="/tmp/unityhub-dl/unityhub.tar.gz"
+          file "$TAR_FILE"
 
           echo "=== Extraction tar.gz ==="
           rm -rf /tmp/unityhub-extract
           mkdir -p /tmp/unityhub-extract
-          tar xzf /tmp/unityhub.tar.gz -C /tmp/unityhub-extract 2>&1
+          tar xzf "$TAR_FILE" -C /tmp/unityhub-extract 2>&1
 
           echo "=== Contenu extrait ==="
           ls -la /tmp/unityhub-extract/
