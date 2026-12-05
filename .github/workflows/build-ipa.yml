@@ -135,7 +135,7 @@ jobs:
 
       - name: Fix DNS for Unity CDN
         run: |
-          # Forcer la résolution DNS via /etc/hosts pour Unity Hub CLI
+          # Forcer la résolution DNS via /etc/hosts pour Unity CLI
           sudo sh -c 'echo "23.11.207.140 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.11.207.143 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.46.216.68 download.unity3d.com" >> /etc/hosts'
@@ -146,25 +146,36 @@ jobs:
           sudo killall -HUP mDNSResponder
           echo "DNS fix applied"
 
-      - name: Install Unity Editor via Unity Hub
+      - name: Install Unity CLI
         run: |
-          export UNITY_HUB="/Applications/Unity Hub.app/Contents/MacOS/Unity Hub"
+          echo "=== Installation Unity CLI ==="
+          curl -fsSL https://unity.com/install.sh | bash
 
+          # Ajouter le CLI au PATH
+          export PATH="$HOME/.local/bin:$PATH"
+          unity --version
+
+      - name: Install Unity Editor & iOS Module via Unity CLI
+        env:
+          PATH: "$HOME/.local/bin:$PATH"
+        run: |
           # Copier le fichier de licence
           echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Installer Unity 6000.3.9f1 via Unity Hub CLI (--headless syntax)
-          echo "=== Installation Unity 6000.3.9f1 ==="
-          "$UNITY_HUB" -- --headless install --version 6000.3.9f1 -a arm64
-
-          # Installer le module iOS
-          echo "=== Installation module iOS ==="
-          "$UNITY_HUB" -- --headless install-modules --version 6000.3.9f1 -m ios -a arm64
+          # Installer Unity 6000.3.9f1 avec module iOS
+          echo "=== Installation Unity 6000.3.9f1 + iOS ==="
+          unity install 6000.3.9f1 -m ios --accept-eula --yes
 
           # Vérifier l'installation
-          "$UNITY_HUB" -- --headless locate --version 6000.3.9f1
+          echo "=== Vérification ==="
+          unity editors
+
+          # Trouver le chemin de Unity
+          UNITY_BIN=$(find /Applications/Unity -name "Unity" -type f -path "*/MacOS/Unity" 2>/dev/null | head -1)
+          echo "Unity binary: $UNITY_BIN"
+          echo "UNITY_PATH=$UNITY_BIN" >> $GITHUB_ENV
 
       - name: Accept Xcode Licenses & Setup
         run: |
@@ -172,11 +183,13 @@ jobs:
           xcodebuild -downloadPlatform iOS
 
       - name: Build Unity iOS Project
+        env:
+          PATH: "$HOME/.local/bin:$PATH"
         run: |
-          UNITY_PATH=$(/Applications/Unity\ Hub.app/Contents/MacOS/Unity\ Hub -- --headless locate --version 6000.3.9f1 2>/dev/null | tail -1)
           echo "Using Unity at: $UNITY_PATH"
+          ls -la "$UNITY_PATH"
 
-          "$UNITY_PATH/Contents/MacOS/Unity" \
+          "$UNITY_PATH" \
             -projectPath . \
             -executeMethod MitLife.Editor.BuildMitLife.BuildIPABatch \
             -batchmode \
