@@ -243,10 +243,22 @@ jobs:
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Authentification non-interactive via CLI
-          echo "=== Auth login non-interactive ==="
-          echo "$UNITY_EMAIL"
-          echo "$UNITY_PASSWORD" | "$UNITY_CLI" auth login --non-interactive 2>&1 || true
+          # Installer expect pour automatiser l'authentification interactive
+          brew install expect 2>&1 | tail -2 || true
+
+          # Authentification interactive via expect
+          echo "=== Auth login via expect ==="
+          expect -c "
+            set timeout 60
+            spawn $UNITY_CLI auth login --non-interactive
+            expect {
+                \"Email:\" { send \"$UNITY_EMAIL\r\"; exp_continue }
+                \"Password:\" { send \"$UNITY_PASSWORD\r\"; exp_continue }
+                \"Enter\" { send \"\r\"; exp_continue }
+                timeout { exit 1 }
+                eof { exit 0 }
+            }
+          " 2>&1 || true
 
           # Activer la licence via CLI
           echo "=== License activate ==="
