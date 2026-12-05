@@ -37,7 +37,6 @@ jobs:
   build-ipa:
     name: Build iOS IPA
     runs-on: macos-latest
-    needs: download-unity-hub
     timeout-minutes: 300
 
     steps:
@@ -65,27 +64,47 @@ jobs:
           sudo killall -HUP mDNSResponder
           echo "DNS fix applied"
 
-      - name: Install Unity Hub via brew
+      - name: Install Unity Hub
         run: |
-          echo "=== Installation Unity Hub via brew ==="
-          brew install --cask unity-hub || echo "brew cask failed, will try manual DMG"
+          echo "=== Installation Unity Hub ==="
 
-          # Vérifier si Unity Hub est installé
+          # 1. Vérifier si déjà installé
           if [ -f "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" ]; then
-            echo "Unity Hub installed via brew"
-          else
-            echo "=== Installation manuelle via DMG ==="
-            # Télécharger le DMG avec DNS corrigé
-            curl -fSL --retry 3 -o /tmp/UnityHub.dmg \
-              "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
-
-            sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
-            VOLUME=$(ls -d /Volumes/* | grep -i unity | head -1)
-            echo "Volume: $VOLUME"
-            sudo cp -R "$VOLUME/Unity Hub.app" /Applications/
-            sudo hdiutil detach "$VOLUME" -quiet
-            sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
+            echo "Unity Hub déjà installé"
+            exit 0
           fi
+
+          # 2. Installer 7z via brew (depuis brew CDN, pas Unity CDN)
+          echo "=== Installation 7z ==="
+          brew install p7zip 2>&1 || true
+
+          # 3. Télécharger le DMG sur macOS (DNS corrigé)
+          echo "=== Téléchargement DMG ==="
+          curl -fSL --retry 5 --retry-delay 3 -o /tmp/UnityHub.dmg \
+            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+          ls -la /tmp/UnityHub.dmg
+
+          # 4. Extraire le DMG avec 7z (pas de hdiutil)
+          echo "=== Extraction DMG avec 7z ==="
+          rm -rf /tmp/unityhub-extract
+          mkdir -p /tmp/unityhub-extract
+          7z x /tmp/UnityHub.dmg -o/tmp/unityhub-extract -y 2>&1
+
+          echo "=== Contenu extrait ==="
+          ls -la /tmp/unityhub-extract/
+
+          # 5. Trouver et copier l'app
+          APP_PATH=$(find /tmp/unityhub-extract -name "Unity Hub.app" -type d | head -1)
+          echo "App path: $APP_PATH"
+
+          if [ -z "$APP_PATH" ]; then
+            echo "=== Recherche récursive de tous les fichiers ==="
+            find /tmp/unityhub-extract -type f | head -30
+            exit 1
+          fi
+
+          sudo cp -R "$APP_PATH" /Applications/
+          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
 
           echo "=== Vérification ==="
           ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
