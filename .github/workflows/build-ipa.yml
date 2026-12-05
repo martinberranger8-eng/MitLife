@@ -186,6 +186,8 @@ jobs:
           "$UNITY_CLI" --version
 
       - name: Install Unity Editor & iOS Module via Unity CLI
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           # Trouver le binaire unity (vérifier chemins connus)
           UNITY_CLI=""
@@ -199,10 +201,12 @@ jobs:
             UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
           fi
           echo "Unity CLI: $UNITY_CLI"
+          echo "Licence length: ${#UNITY_LICENSE}"
           export PATH="$(dirname "$UNITY_CLI"):$PATH"
 
-          # Copier le fichier de licence
-          echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          # Écrire le fichier de licence avec printf
+          printf '%s' "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          echo "Fichier .ulf size: $(wc -c < /tmp/Unity_lic.ulf)"
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
@@ -227,6 +231,10 @@ jobs:
           xcodebuild -showsdks 2>/dev/null | grep -i iphoneos || true
 
       - name: Activate Unity License
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           # Trouver le binaire unity CLI
           UNITY_CLI=""
@@ -241,32 +249,43 @@ jobs:
           fi
           echo "Unity CLI: $UNITY_CLI"
 
-          # Copier le fichier de licence .ulf
-          echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          # Debug: vérifier le secret
+          echo "Licence length: ${#UNITY_LICENSE}"
+          echo "Email: $UNITY_EMAIL"
+
+          # Écrire le fichier de licence .ulf avec printf (pas echo pour éviter les escapes)
+          printf '%s' "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          echo "Fichier .ulf size: $(wc -c < /tmp/Unity_lic.ulf)"
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Extraire le serial de la licence .ulf (compatible macOS BSD grep)
+          # Extraire le serial de la licence .ulf
           echo "=== Analyse du fichier .ulf ==="
-          SERIAL=$(echo "$UNITY_LICENSE" | sed -n 's/.*serial="\([^"]*\)".*/\1/p' | head -1)
+          SERIAL=$(printf '%s' "$UNITY_LICENSE" | sed -n 's/.*serial="\([^"]*\)".*/\1/p' | head -1)
           if [ -z "$SERIAL" ]; then
-            SERIAL=$(echo "$UNITY_LICENSE" | sed -n 's/.*<serial>\([^<]*\)<\/serial>.*/\1/p' | head -1)
+            SERIAL=$(printf '%s' "$UNITY_LICENSE" | grep -o 'serial="[^"]*"' | head -1 | sed 's/serial="//;s/"//')
           fi
           if [ -z "$SERIAL" ]; then
-            SERIAL=$(echo "$UNITY_LICENSE" | awk -F'serial="' '/serial=/{print $2}' | awk -F'"' '{print $1}' | head -1)
+            SERIAL=$(printf '%s' "$UNITY_LICENSE" | awk -F'serial="' '/serial=/{print $2}' | awk -F'"' '{print $1}' | head -1)
           fi
           echo "Serial extrait: $SERIAL"
 
-          # Aperçu de la structure du fichier .ulf (sans exposer les données)
-          echo "$UNITY_LICENSE" | head -c 200 | sed 's/[0-9a-f]\{8,\}/[REDACTED]/g'
+          # Aperçu structuré du fichier .ulf
+          printf '%s' "$UNITY_LICENSE" | head -c 500 | tr '\n' ' ' | sed 's/[0-9A-Za-z]\{20,\}/[REDACTED]/g'
 
           # Essayer d'activer avec le serial
           if [ -n "$SERIAL" ]; then
             echo "=== License activate avec serial ==="
             "$UNITY_CLI" license activate --serial "$SERIAL" --non-interactive 2>&1
           else
-            echo "=== Aucun serial trouvé, tentative activation automatique ==="
-            "$UNITY_CLI" license activate --non-interactive 2>&1 || true
+            echo "=== Tentative activation batchmode avec email/password ==="
+            "$UNITY_PATH" \
+              -batchmode \
+              -quit \
+              -nographics \
+              -logFile Build/UnityActivate.log \
+              -username "$UNITY_EMAIL" \
+              -password "$UNITY_PASSWORD" 2>&1 || true
           fi
 
           # Vérifier le statut de la licence
