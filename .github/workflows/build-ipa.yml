@@ -35,21 +35,32 @@ jobs:
 
       - name: Install Unity Hub
         run: |
-          # Téléchargement direct de Unity Hub avec résolution d'IP forcée (Akamai CDN)
-          echo "=== Téléchargement Unity Hub ==="
-          curl -fSL --retry 5 --retry-delay 3 \
-            --resolve public-cdn.cloud.unity3d.com:443:23.11.232.183 \
-            -o /tmp/UnityHub.dmg \
-            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+          # Forcer la résolution DNS via /etc/hosts
+          sudo sh -c 'echo "23.11.232.183 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.11.232.165 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
 
-          echo "=== Installation Unity Hub ==="
-          sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
-          sudo cp -R "/Volumes/Unity Hub"/Unity\ Hub.app /Applications/
-          sudo hdiutil detach "/Volumes/Unity Hub" -quiet
-          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
+          # Tentative 1: téléchargement direct
+          echo "=== Tentative 1: curl direct ==="
+          if curl -fSL --retry 3 --retry-delay 2 -o /tmp/UnityHub.dmg \
+            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"; then
+            echo "Download OK"
+          else
+            echo "=== Tentative 2: brew cask ==="
+            brew install --cask unity-hub
+          fi
+
+          # Installation
+          if [ -f /tmp/UnityHub.dmg ]; then
+            sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
+            sudo cp -R "/Volumes/Unity Hub"/Unity\ Hub.app /Applications/
+            sudo hdiutil detach "/Volumes/Unity Hub" -quiet
+            sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
+          fi
 
           echo "=== Vérification ==="
-          /Applications/Unity\ Hub.app/Contents/MacOS/UnityHub --version 2>/dev/null || echo "Unity Hub installed"
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed" || echo "Unity Hub NOT found"
 
       - name: Install Unity Editor via Unity Hub
         run: |
