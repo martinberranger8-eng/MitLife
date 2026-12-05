@@ -33,18 +33,23 @@ jobs:
           restore-keys: |
             Library-ios-${{ runner.os }}-Unity6000.3.9f1-
 
-      - name: Fix DNS
+      - name: Install Unity Hub manually
         run: |
-          # Forcer la résolution DNS via /etc/hosts (les runners macOS arm64 ont des soucis de DNS avec les CDN Akamai)
-          sudo sh -c 'echo "23.11.232.183 public-cdn.cloud.unity3d.com" >> /etc/hosts'
-          sudo sh -c 'echo "23.11.232.165 public-cdn.cloud.unity3d.com" >> /etc/hosts'
-          sudo dscacheutil -flushcache
-          sudo killall -HUP mDNSResponder
-          # Vérification
-          echo "=== Test de résolution ==="
-          nslookup public-cdn.cloud.unity3d.com
-          echo "=== Test curl ==="
-          curl -sI --max-time 10 https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg | head -5
+          # Téléchargement direct de Unity Hub avec résolution d'IP forcée
+          echo "=== Téléchargement Unity Hub ==="
+          curl -fSL --retry 5 --retry-delay 3 \
+            --resolve public-cdn.cloud.unity3d.com:443:23.11.232.183 \
+            -o /tmp/UnityHub.dmg \
+            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+
+          echo "=== Installation Unity Hub ==="
+          sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
+          sudo cp -R "/Volumes/Unity Hub"/Unity\ Hub.app /Applications/
+          sudo hdiutil detach "/Volumes/Unity Hub" -quiet
+          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
+
+          echo "=== Vérification ==="
+          /Applications/Unity\ Hub.app/Contents/MacOS/UnityHub --version 2>/dev/null || echo "Unity Hub installed (version check optional)"
 
       - name: Setup Unity (iOS)
         uses: game-ci/unity-builder@v4
