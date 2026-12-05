@@ -33,6 +33,13 @@ jobs:
           restore-keys: |
             Library-ios-${{ runner.os }}-Unity6000.3.9f1-
 
+      - name: Fix DNS
+        run: |
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+          # Test de résolution
+          nslookup public-cdn.cloud.unity3d.com || true
+
       - name: Setup Unity (iOS)
         uses: game-ci/unity-builder@v4
         env:
