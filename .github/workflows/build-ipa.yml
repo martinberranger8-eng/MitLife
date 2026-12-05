@@ -156,16 +156,35 @@ jobs:
           source ~/.zshrc 2>/dev/null || true
           export PATH="$HOME/.local/bin:$PATH"
 
-          # Trouver le binaire unity
-          UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          # Trouver le binaire unity (vérifier chemins connus)
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
           echo "Unity CLI: $UNITY_CLI"
           ls -la "$UNITY_CLI"
           "$UNITY_CLI" --version
 
       - name: Install Unity Editor & iOS Module via Unity CLI
         run: |
-          # Trouver le binaire unity
-          UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          # Trouver le binaire unity (vérifier chemins connus)
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
+          echo "Unity CLI: $UNITY_CLI"
           export PATH="$(dirname "$UNITY_CLI"):$PATH"
 
           # Copier le fichier de licence
