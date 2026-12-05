@@ -151,14 +151,23 @@ jobs:
           echo "=== Installation Unity CLI ==="
           curl -fsSL https://unity.com/install.sh | bash
 
-          # Ajouter le CLI au PATH
+          # Sourcer le PATH et vérifier
+          source ~/.bashrc 2>/dev/null || true
+          source ~/.zshrc 2>/dev/null || true
           export PATH="$HOME/.local/bin:$PATH"
-          unity --version
+
+          # Trouver le binaire unity
+          UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          echo "Unity CLI: $UNITY_CLI"
+          ls -la "$UNITY_CLI"
+          "$UNITY_CLI" --version
 
       - name: Install Unity Editor & iOS Module via Unity CLI
-        env:
-          PATH: "$HOME/.local/bin:$PATH"
         run: |
+          # Trouver le binaire unity
+          UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          export PATH="$(dirname "$UNITY_CLI"):$PATH"
+
           # Copier le fichier de licence
           echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
           sudo mkdir -p "/Library/Application Support/Unity"
@@ -166,13 +175,13 @@ jobs:
 
           # Installer Unity 6000.3.9f1 avec module iOS
           echo "=== Installation Unity 6000.3.9f1 + iOS ==="
-          unity install 6000.3.9f1 -m ios --accept-eula --yes
+          "$UNITY_CLI" install 6000.3.9f1 -m ios --accept-eula --yes
 
           # Vérifier l'installation
           echo "=== Vérification ==="
-          unity editors
+          "$UNITY_CLI" editors
 
-          # Trouver le chemin de Unity
+          # Trouver le chemin de Unity Editor
           UNITY_BIN=$(find /Applications/Unity -name "Unity" -type f -path "*/MacOS/Unity" 2>/dev/null | head -1)
           echo "Unity binary: $UNITY_BIN"
           echo "UNITY_PATH=$UNITY_BIN" >> $GITHUB_ENV
@@ -183,8 +192,6 @@ jobs:
           xcodebuild -downloadPlatform iOS
 
       - name: Build Unity iOS Project
-        env:
-          PATH: "$HOME/.local/bin:$PATH"
         run: |
           echo "Using Unity at: $UNITY_PATH"
           ls -la "$UNITY_PATH"
