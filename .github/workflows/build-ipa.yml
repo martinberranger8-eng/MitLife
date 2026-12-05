@@ -216,7 +216,9 @@ jobs:
       - name: Accept Xcode Licenses & Setup
         run: |
           sudo xcodebuild -license accept
-          xcodebuild -downloadPlatform iOS
+          # Ne pas utiliser xcodebuild -downloadPlatform iOS (nécessite un simulateur/GUI)
+          # La plateforme iOS est déjà disponible sur le runner macOS
+          xcodebuild -showsdks 2>/dev/null | grep -i iphoneos || true
 
       - name: Build Unity iOS Project
         run: |
