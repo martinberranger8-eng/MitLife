@@ -9,7 +9,7 @@ on:
       build_type:
         description: 'Type de build'
         required: true
-        default: 'Debug'
+        default: 'Release'
         type: choice
         options:
           - Debug
@@ -18,8 +18,8 @@ on:
 jobs:
   build-ipa:
     name: Build iOS IPA
-    runs-on: macos-14
-    timeout-minutes: 120
+    runs-on: macos-latest
+    timeout-minutes: 180
 
     steps:
       - name: Checkout
@@ -53,7 +53,6 @@ jobs:
 
       - name: Build XCArchive & Export IPA
         run: |
-          chmod +x Scripts/build_ios.sh
           chmod +x Scripts/build_ios.sh
           ./Scripts/build_ios.sh
 
