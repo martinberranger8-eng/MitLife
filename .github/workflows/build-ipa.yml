@@ -143,10 +143,8 @@ jobs:
           sudo sh -c 'echo "23.219.157.22 unity.com" >> /etc/hosts'
           sudo sh -c 'echo "23.219.157.24 unity.com" >> /etc/hosts'
           # Domaine de licensing Unity
-          sudo sh -c 'echo "23.46.216.68 license.unity3d.com" >> /etc/hosts'
-          sudo sh -c 'echo "23.46.216.93 license.unity3d.com" >> /etc/hosts'
-          sudo sh -c 'echo "23.46.216.68 activation.unity3d.com" >> /etc/hosts'
-          sudo sh -c 'echo "23.46.216.93 activation.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.136.31.158 license.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.136.31.158 activation.unity3d.com" >> /etc/hosts'
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
           echo "DNS fix applied"
@@ -227,8 +225,29 @@ jobs:
 
       - name: Activate Unity License
         run: |
-          # Activer la licence Unity en batchmode avec email/password
-          echo "=== Activation licence Unity ==="
+          # Trouver le binaire unity CLI
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
+
+          # Copier le fichier de licence
+          echo "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          sudo mkdir -p "/Library/Application Support/Unity"
+          sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
+
+          # Essayer d'activer via Unity CLI auth login
+          echo "=== Activation via Unity CLI auth ==="
+          "$UNITY_CLI" auth login --email "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 || true
+
+          # Essayer l'activation via Unity batchmode
+          echo "=== Activation via Unity batchmode ==="
           "$UNITY_PATH" \
             -batchmode \
             -quit \
