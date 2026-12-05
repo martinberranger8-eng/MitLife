@@ -35,17 +35,16 @@ jobs:
 
       - name: Fix DNS
         run: |
-          # Trouver le service réseau et forcer un DNS public (Cloudflare)
-          NET_SERVICE=$(networksetup -listallnetworkservices | grep -v "^\*" | head -1)
-          echo "Network service: $NET_SERVICE"
-          sudo networksetup -setdnsservers "$NET_SERVICE" 1.1.1.1 1.0.0.1
+          # Forcer la résolution DNS via /etc/hosts (les runners macOS arm64 ont des soucis de DNS avec les CDN Akamai)
+          sudo sh -c 'echo "23.11.232.183 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.11.232.165 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
           # Vérification
           echo "=== Test de résolution ==="
-          nslookup public-cdn.cloud.unity3d.com || true
+          nslookup public-cdn.cloud.unity3d.com
           echo "=== Test curl ==="
-          curl -sI --max-time 10 https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg | head -5 || echo "curl failed"
+          curl -sI --max-time 10 https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg | head -5
 
       - name: Setup Unity (iOS)
         uses: game-ci/unity-builder@v4
