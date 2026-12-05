@@ -120,11 +120,17 @@ jobs:
             exit 1
           fi
 
-          sudo cp -R "$APP_PATH" /Applications/
-          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
-          sudo chmod -R a+rx "/Applications/Unity Hub.app" || true
+          # Utiliser ditto pour copier (préserve mieux les permissions macOS)
+          echo "=== Copie avec ditto ==="
+          sudo ditto "$APP_PATH" "/Applications/Unity Hub.app"
 
-          echo "=== Vérification ==="
+          echo "=== Vérification copie ==="
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/" 2>&1
+
+          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" 2>/dev/null || true
+          sudo chmod -R a+rx "/Applications/Unity Hub.app" 2>/dev/null || true
+
+          echo "=== Vérification finale ==="
           ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
 
       - name: Fix DNS for Unity CDN
