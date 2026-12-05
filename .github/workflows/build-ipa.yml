@@ -35,15 +35,17 @@ jobs:
 
       - name: Fix DNS
         run: |
-          # Forcer un serveur DNS public (Cloudflare) pour résoudre les CDN de Unity
-          sudo networksetup -setdnsservers Wi-Fi 1.1.1.1 1.0.0.1
+          # Trouver le service réseau et forcer un DNS public (Cloudflare)
+          NET_SERVICE=$(networksetup -listallnetworkservices | grep -v "^\*" | head -1)
+          echo "Network service: $NET_SERVICE"
+          sudo networksetup -setdnsservers "$NET_SERVICE" 1.1.1.1 1.0.0.1
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
           # Vérification
           echo "=== Test de résolution ==="
-          nslookup public-cdn.cloud.unity3d.com
+          nslookup public-cdn.cloud.unity3d.com || true
           echo "=== Test curl ==="
-          curl -sI https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg | head -5 || echo "curl failed"
+          curl -sI --max-time 10 https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg | head -5 || echo "curl failed"
 
       - name: Setup Unity (iOS)
         uses: game-ci/unity-builder@v4
