@@ -66,9 +66,22 @@ jobs:
       - name: Install Unity Hub
         run: |
           echo "=== Installation Unity Hub ==="
-          sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
-          sudo cp -R "/Volumes/Unity Hub"/Unity\ Hub.app /Applications/
-          sudo hdiutil detach "/Volumes/Unity Hub" -quiet
+          # Monte le DMG et détecte automatiquement le nom du volume
+          VOLUME=$(sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet | grep -o '/Volumes/.*' | head -1)
+          echo "Volume mounted at: $VOLUME"
+
+          # Trouver le .app dans le volume
+          APP_PATH=$(find "$VOLUME" -maxdepth 2 -name "Unity Hub.app" -type d | head -1)
+          echo "App path: $APP_PATH"
+
+          if [ -z "$APP_PATH" ]; then
+            echo "=== Contenu du volume ==="
+            ls -la "$VOLUME"
+            exit 1
+          fi
+
+          sudo cp -R "$APP_PATH" /Applications/
+          sudo hdiutil detach "$VOLUME" -quiet
           sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
 
           echo "=== Vérification ==="
