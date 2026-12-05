@@ -85,10 +85,10 @@ jobs:
           sudo sh -c 'echo "23.219.157.24 unity.com" >> /etc/hosts'
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
-          # Vérification
+          # Vérification (ne pas faire échouer l'étape si nslookup échoue)
           echo "=== Résolution test ==="
-          nslookup public-cdn.cloud.unity3d.com
-          nslookup download.unity3d.com
+          nslookup public-cdn.cloud.unity3d.com || true
+          nslookup download.unity3d.com || true
 
       - name: Install Unity Editor via Unity Hub
         run: |
