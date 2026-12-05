@@ -246,10 +246,19 @@ jobs:
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Extraire le serial de la licence .ulf
+          # Extraire le serial de la licence .ulf (compatible macOS BSD grep)
           echo "=== Analyse du fichier .ulf ==="
-          SERIAL=$(echo "$UNITY_LICENSE" | grep -oiP 'serial="[^"]*"' | head -1 | sed 's/serial="//;s/"//')
+          SERIAL=$(echo "$UNITY_LICENSE" | sed -n 's/.*serial="\([^"]*\)".*/\1/p' | head -1)
+          if [ -z "$SERIAL" ]; then
+            SERIAL=$(echo "$UNITY_LICENSE" | sed -n 's/.*<serial>\([^<]*\)<\/serial>.*/\1/p' | head -1)
+          fi
+          if [ -z "$SERIAL" ]; then
+            SERIAL=$(echo "$UNITY_LICENSE" | awk -F'serial="' '/serial=/{print $2}' | awk -F'"' '{print $1}' | head -1)
+          fi
           echo "Serial extrait: $SERIAL"
+
+          # Aperçu de la structure du fichier .ulf (sans exposer les données)
+          echo "$UNITY_LICENSE" | head -c 200 | sed 's/[0-9a-f]\{8,\}/[REDACTED]/g'
 
           # Essayer d'activer avec le serial
           if [ -n "$SERIAL" ]; then
