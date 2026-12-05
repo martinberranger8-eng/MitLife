@@ -43,8 +43,14 @@ jobs:
           echo "=== Contenu extrait ==="
           ls -la /tmp/unityhub-extract/
 
-          echo "=== Création tar.gz ==="
-          tar czf /tmp/unityhub.tar.gz -C /tmp/unityhub-extract .
+          echo "=== Création tar.gz (exclure données HFS+ privées) ==="
+          tar czf /tmp/unityhub.tar.gz -C /tmp/unityhub-extract \
+            --exclude='*HFS+ Private*' \
+            --exclude='*.fseventsd*' \
+            --exclude='*.background*' \
+            --exclude='*.DS_Store' \
+            --exclude='*.VolumeIcon.icns' \
+            .
           ls -la /tmp/unityhub.tar.gz
 
           echo "artifact-name=unity-hub-tar" >> $GITHUB_OUTPUT
@@ -81,7 +87,6 @@ jobs:
 
       - name: Download & Install Unity Hub
         run: |
-          set -ex
           echo "=== Installation Unity Hub ==="
 
           # Vérifier si déjà installé
@@ -90,28 +95,33 @@ jobs:
             exit 0
           fi
 
+          echo "=== Vérification artifact ==="
           ls -la /tmp/unityhub.tar.gz
+          file /tmp/unityhub.tar.gz
 
           echo "=== Extraction tar.gz ==="
           rm -rf /tmp/unityhub-extract
           mkdir -p /tmp/unityhub-extract
-          tar xzf /tmp/unityhub.tar.gz -C /tmp/unityhub-extract
+          tar xzf /tmp/unityhub.tar.gz -C /tmp/unityhub-extract 2>&1
 
           echo "=== Contenu extrait ==="
           ls -la /tmp/unityhub-extract/
+          find /tmp/unityhub-extract -maxdepth 3 -type d
 
-          # Trouver et copier l'app
-          APP_PATH=$(find /tmp/unityhub-extract -name "Unity Hub.app" -type d | head -1)
+          # Trouver et copier l'app (chercher plus profondément)
+          APP_PATH=$(find /tmp/unityhub-extract -name "Unity Hub.app" -type d 2>/dev/null | head -1)
           echo "App path: $APP_PATH"
 
           if [ -z "$APP_PATH" ]; then
             echo "=== ERREUR: Unity Hub.app non trouvé ==="
-            find /tmp/unityhub-extract -type f | head -30
+            echo "=== Tous les fichiers ==="
+            find /tmp/unityhub-extract -type f 2>/dev/null | head -30
             exit 1
           fi
 
           sudo cp -R "$APP_PATH" /Applications/
           sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" || true
+          sudo chmod -R a+rx "/Applications/Unity Hub.app" || true
 
           echo "=== Vérification ==="
           ls -la "/Applications/Unity Hub.app/Contents/MacOS/UnityHub" && echo "Unity Hub installed"
