@@ -66,8 +66,8 @@ jobs:
       - name: Install Unity Hub
         run: |
           echo "=== Installation Unity Hub ==="
-          # Monte le DMG
-          hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
+          # Monte le DMG avec sudo
+          sudo hdiutil attach /tmp/UnityHub.dmg -nobrowse -quiet
 
           # Parcourir /Volumes pour trouver le volume contenant Unity Hub.app
           VOLUME=""
@@ -82,7 +82,11 @@ jobs:
             echo "=== Volumes disponibles ==="
             ls /Volumes/
             echo "=== Info DMG ==="
-            hdiutil imageinfo /tmp/UnityHub.dmg 2>&1 || true
+            sudo hdiutil imageinfo /tmp/UnityHub.dmg 2>&1 || true
+            echo "=== Extraction avec 7z ==="
+            sudo 7z x /tmp/UnityHub.dmg -o/tmp/unityhub-extract -y
+            ls -la /tmp/unityhub-extract/
+            find /tmp/unityhub-extract -name "Unity Hub.app" -type d
             exit 1
           fi
 
