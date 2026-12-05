@@ -149,14 +149,15 @@ jobs:
       - name: Install Unity CLI
         run: |
           echo "=== Installation Unity CLI ==="
-          curl -fsSL https://unity.com/install.sh | bash
+          curl -fsSL https://unity.com/install.sh | bash || true
 
-          # Sourcer le PATH et vérifier
-          source ~/.bashrc 2>/dev/null || true
-          source ~/.zshrc 2>/dev/null || true
-          export PATH="$HOME/.local/bin:$PATH"
+          # Lister les chemins possibles pour trouver le binaire
+          echo "=== Recherche du binaire unity ==="
+          ls -la "$HOME/.local/bin/" 2>/dev/null || true
+          ls -la "$HOME/.unity/bin/" 2>/dev/null || true
+          ls -la /usr/local/bin/unity 2>/dev/null || true
 
-          # Trouver le binaire unity (vérifier chemins connus)
+          # Trouver le binaire unity
           UNITY_CLI=""
           for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
             if [ -f "$p" ]; then
@@ -167,8 +168,15 @@ jobs:
           if [ -z "$UNITY_CLI" ]; then
             UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
           fi
+
+          if [ -z "$UNITY_CLI" ]; then
+            echo "=== ERREUR: binaire unity non trouvé ==="
+            find "$HOME" -type f -executable 2>/dev/null | head -20
+            exit 1
+          fi
+
           echo "Unity CLI: $UNITY_CLI"
-          ls -la "$UNITY_CLI"
+          chmod +x "$UNITY_CLI"
           "$UNITY_CLI" --version
 
       - name: Install Unity Editor & iOS Module via Unity CLI
