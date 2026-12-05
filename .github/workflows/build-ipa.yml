@@ -135,13 +135,18 @@ jobs:
 
       - name: Fix DNS for Unity CDN
         run: |
-          # Forcer la résolution DNS via /etc/hosts pour Unity CLI
+          # Forcer la résolution DNS via /etc/hosts pour Unity CLI et licensing
           sudo sh -c 'echo "23.11.207.140 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.11.207.143 public-cdn.cloud.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.46.216.68 download.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.46.216.93 download.unity3d.com" >> /etc/hosts'
           sudo sh -c 'echo "23.219.157.22 unity.com" >> /etc/hosts'
           sudo sh -c 'echo "23.219.157.24 unity.com" >> /etc/hosts'
+          # Domaine de licensing Unity
+          sudo sh -c 'echo "23.46.216.68 license.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.93 license.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.68 activation.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.93 activation.unity3d.com" >> /etc/hosts'
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
           echo "DNS fix applied"
@@ -219,6 +224,19 @@ jobs:
           # Ne pas utiliser xcodebuild -downloadPlatform iOS (nécessite un simulateur/GUI)
           # La plateforme iOS est déjà disponible sur le runner macOS
           xcodebuild -showsdks 2>/dev/null | grep -i iphoneos || true
+
+      - name: Activate Unity License
+        run: |
+          # Activer la licence Unity en batchmode avec email/password
+          echo "=== Activation licence Unity ==="
+          "$UNITY_PATH" \
+            -batchmode \
+            -quit \
+            -nographics \
+            -logFile Build/UnityActivate.log \
+            -username "$UNITY_EMAIL" \
+            -password "$UNITY_PASSWORD"
+          echo "Activation exit code: $?"
 
       - name: Build Unity iOS Project
         run: |
