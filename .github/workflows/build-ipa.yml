@@ -259,34 +259,14 @@ jobs:
           sudo mkdir -p "/Library/Application Support/Unity"
           sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
 
-          # Extraire le serial de la licence .ulf
-          echo "=== Analyse du fichier .ulf ==="
-          SERIAL=$(printf '%s' "$UNITY_LICENSE" | sed -n 's/.*serial="\([^"]*\)".*/\1/p' | head -1)
-          if [ -z "$SERIAL" ]; then
-            SERIAL=$(printf '%s' "$UNITY_LICENSE" | grep -o 'serial="[^"]*"' | head -1 | sed 's/serial="//;s/"//')
-          fi
-          if [ -z "$SERIAL" ]; then
-            SERIAL=$(printf '%s' "$UNITY_LICENSE" | awk -F'serial="' '/serial=/{print $2}' | awk -F'"' '{print $1}' | head -1)
-          fi
-          echo "Serial extrait: $SERIAL"
-
-          # Aperçu structuré du fichier .ulf
+          # Aperçu structuré du fichier .ulf (masquer les longues chaînes)
           printf '%s' "$UNITY_LICENSE" | head -c 500 | tr '\n' ' ' | sed 's/[0-9A-Za-z]\{20,\}/[REDACTED]/g'
 
-          # Essayer d'activer avec le serial
-          if [ -n "$SERIAL" ]; then
-            echo "=== License activate avec serial ==="
-            "$UNITY_CLI" license activate --serial "$SERIAL" --non-interactive 2>&1
-          else
-            echo "=== Tentative activation batchmode avec email/password ==="
-            "$UNITY_PATH" \
-              -batchmode \
-              -quit \
-              -nographics \
-              -logFile Build/UnityActivate.log \
-              -username "$UNITY_EMAIL" \
-              -password "$UNITY_PASSWORD" 2>&1 || true
-          fi
+          # ACTIVATION OFFLINE via le fichier .ulf (méthode air-gapped officielle).
+          # Aucune connexion de compte ni serial n'est nécessaire : le .ulf est
+          # déjà signé, `license activate --file` l'installe sur la machine.
+          echo "=== License activate --file (offline .ulf) ==="
+          "$UNITY_CLI" license activate --file /tmp/Unity_lic.ulf --non-interactive 2>&1 || true
 
           # Vérifier le statut de la licence
           echo "=== License status ==="
