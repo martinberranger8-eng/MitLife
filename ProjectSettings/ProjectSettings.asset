@@ -1,0 +1,14 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:UnityEngine.Object
+--- !u!121 &12100000
+ProjectSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 12
+  productName: MitLife
+  companyName: martinberranger
+  bundleIdentifier: com.martinberranger.mitlife
+  bundleVersion: 1.0.0
+  AndroidMinSdkVersion: 19
+  AndroidTargetSdkVersion: 33
+  AndroidBuildSystem: 1
+  scriptingRuntimeVersion: 1

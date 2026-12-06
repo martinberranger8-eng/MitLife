@@ -1,0 +1,362 @@
+name: Build MitLife IPA
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Type de build'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Debug
+          - Release
+
+jobs:
+  prepare-unity-hub:
+    name: Prepare Unity Hub (extract DMG on Linux)
+    runs-on: ubuntu-latest
+    outputs:
+      unity-hub-artifact: ${{ steps.prepare.outputs.artifact-name }}
+    steps:
+      - name: Install 7z and download DMG
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full
+
+          echo "=== Téléchargement Unity Hub DMG ==="
+          curl -fSL --retry 5 --retry-delay 3 \
+            -o /tmp/UnityHub.dmg \
+            "https://public-cdn.cloud.unity3d.com/hub/prod/4.0.2/UnityHubSetup-4.0.2-arm64.dmg"
+          ls -la /tmp/UnityHub.dmg
+
+      - name: Extract DMG and create tar.gz
+        id: prepare
+        run: |
+          echo "=== Extraction DMG avec 7z ==="
+          rm -rf /tmp/unityhub-extract
+          mkdir -p /tmp/unityhub-extract
+          7z x /tmp/UnityHub.dmg -o/tmp/unityhub-extract -y
+
+          echo "=== Contenu extrait ==="
+          ls -la /tmp/unityhub-extract/
+
+          echo "=== Création tar.gz (exclure données HFS+ privées) ==="
+          tar czf /tmp/unityhub.tar.gz -C /tmp/unityhub-extract \
+            --exclude='*HFS+ Private*' \
+            --exclude='*.fseventsd*' \
+            --exclude='*.background*' \
+            --exclude='*.DS_Store' \
+            --exclude='*.VolumeIcon.icns' \
+            .
+          ls -la /tmp/unityhub.tar.gz
+
+          echo "artifact-name=unity-hub-tar" >> $GITHUB_OUTPUT
+
+      - name: Upload Unity Hub tar.gz artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-hub-tar
+          path: /tmp/unityhub.tar.gz
+
+  build-ipa:
+    name: Build iOS IPA
+    runs-on: macos-latest
+    needs: prepare-unity-hub
+    timeout-minutes: 300
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-ios-${{ runner.os }}-Unity6000.3.9f1-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-ios-${{ runner.os }}-Unity6000.3.9f1-
+
+      - name: Download Unity Hub artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: unity-hub-tar
+          path: /tmp/unityhub-dl/
+
+      - name: Download & Install Unity Hub
+        run: |
+          echo "=== Installation Unity Hub ==="
+
+          # Vérifier si déjà installé
+          if [ -f "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" ]; then
+            echo "Unity Hub déjà installé, skip"
+            exit 0
+          fi
+
+          echo "=== Vérification artifact ==="
+          ls -la /tmp/unityhub-dl/
+          TAR_FILE="/tmp/unityhub-dl/unityhub.tar.gz"
+          file "$TAR_FILE"
+
+          echo "=== Extraction tar.gz ==="
+          rm -rf /tmp/unityhub-extract
+          mkdir -p /tmp/unityhub-extract
+          tar xzf "$TAR_FILE" -C /tmp/unityhub-extract 2>&1
+
+          echo "=== Contenu extrait ==="
+          ls -la /tmp/unityhub-extract/
+          find /tmp/unityhub-extract -maxdepth 3 -type d
+
+          # Trouver et copier l'app (chercher plus profondément)
+          APP_PATH=$(find /tmp/unityhub-extract -name "Unity Hub.app" -type d 2>/dev/null | head -1)
+          echo "App path: $APP_PATH"
+
+          if [ -z "$APP_PATH" ]; then
+            echo "=== ERREUR: Unity Hub.app non trouvé ==="
+            echo "=== Tous les fichiers ==="
+            find /tmp/unityhub-extract -type f 2>/dev/null | head -30
+            exit 1
+          fi
+
+          # Utiliser ditto pour copier (préserve mieux les permissions macOS)
+          echo "=== Copie avec ditto ==="
+          sudo ditto "$APP_PATH" "/Applications/Unity Hub.app"
+
+          echo "=== Vérification copie ==="
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/" 2>&1
+
+          sudo xattr -d com.apple.quarantine "/Applications/Unity Hub.app" 2>/dev/null || true
+          sudo chmod -R a+rx "/Applications/Unity Hub.app" 2>/dev/null || true
+
+          echo "=== Vérification finale ==="
+          ls -la "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" && echo "Unity Hub installed"
+
+      - name: Fix DNS for Unity CDN
+        run: |
+          # Forcer la résolution DNS via /etc/hosts pour Unity CLI et licensing
+          sudo sh -c 'echo "23.11.207.140 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.11.207.143 public-cdn.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.68 download.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.46.216.93 download.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.219.157.22 unity.com" >> /etc/hosts'
+          sudo sh -c 'echo "23.219.157.24 unity.com" >> /etc/hosts'
+          # Domaine de licensing Unity
+          sudo sh -c 'echo "34.136.31.158 license.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.136.31.158 activation.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "35.192.189.147 core.cloud.unity3d.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.160.10.162 services.api.unity.com" >> /etc/hosts'
+          sudo sh -c 'echo "34.123.148.224 api.unity.com" >> /etc/hosts'
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+          echo "DNS fix applied"
+
+      - name: Install Unity CLI
+        run: |
+          echo "=== Installation Unity CLI ==="
+          curl -fsSL https://unity.com/install.sh | bash || true
+
+          # Lister les chemins possibles pour trouver le binaire
+          echo "=== Recherche du binaire unity ==="
+          ls -la "$HOME/.local/bin/" 2>/dev/null || true
+          ls -la "$HOME/.unity/bin/" 2>/dev/null || true
+          ls -la /usr/local/bin/unity 2>/dev/null || true
+
+          # Trouver le binaire unity
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
+
+          if [ -z "$UNITY_CLI" ]; then
+            echo "=== ERREUR: binaire unity non trouvé ==="
+            find "$HOME" -type f -executable 2>/dev/null | head -20
+            exit 1
+          fi
+
+          echo "Unity CLI: $UNITY_CLI"
+          chmod +x "$UNITY_CLI"
+          "$UNITY_CLI" --version
+
+      - name: Install Unity Editor & iOS Module via Unity CLI
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          # Trouver le binaire unity (vérifier chemins connus)
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
+          echo "Unity CLI: $UNITY_CLI"
+          echo "Licence length: ${#UNITY_LICENSE}"
+          export PATH="$(dirname "$UNITY_CLI"):$PATH"
+
+          # Écrire le fichier de licence avec printf
+          printf '%s' "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          echo "Fichier .ulf size: $(wc -c < /tmp/Unity_lic.ulf)"
+          sudo mkdir -p "/Library/Application Support/Unity"
+          sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
+
+          # Installer Unity 6000.3.9f1 avec module iOS
+          echo "=== Installation Unity 6000.3.9f1 + iOS ==="
+          "$UNITY_CLI" install 6000.3.9f1 -m ios --accept-eula --yes
+
+          # Vérifier l'installation
+          echo "=== Vérification ==="
+          "$UNITY_CLI" editors
+
+          # Trouver le chemin de Unity Editor
+          UNITY_BIN=$(find /Applications/Unity -name "Unity" -type f -path "*/MacOS/Unity" 2>/dev/null | head -1)
+          echo "Unity binary: $UNITY_BIN"
+          echo "UNITY_PATH=$UNITY_BIN" >> $GITHUB_ENV
+
+      - name: Accept Xcode Licenses & Setup
+        run: |
+          sudo xcodebuild -license accept
+          # Ne pas utiliser xcodebuild -downloadPlatform iOS (nécessite un simulateur/GUI)
+          # La plateforme iOS est déjà disponible sur le runner macOS
+          xcodebuild -showsdks 2>/dev/null | grep -i iphoneos || true
+
+      - name: Generate Unity license activation request (.alf)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          # Trouver le binaire unity CLI
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
+          echo "Unity CLI: $UNITY_CLI"
+          chmod +x "$UNITY_CLI"
+
+          # Générer une demande d'activation offline (.alf) liée au MachineID de cette machine.
+          # Cette demande doit être uploadée sur license.unity3d.com/manual pour obtenir
+          # un .ulf valide pour cette machine précise.
+          echo "=== Generating .alf activation request ==="
+          "$UNITY_CLI" license activate --generate-request /tmp/request.alf --non-interactive 2>&1 || true
+          echo "ALF size: $(wc -c < /tmp/request.alf 2>/dev/null || echo 0)"
+          echo "=== End .alf generation ==="
+
+      - name: Upload license activation request artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-license-request
+          path: /tmp/request.alf
+          if-no-files-found: ignore
+
+      - name: Activate Unity License
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          # Trouver le binaire unity CLI
+          UNITY_CLI=""
+          for p in "$HOME/.local/bin/unity" "$HOME/.unity/bin/unity" "/usr/local/bin/unity"; do
+            if [ -f "$p" ]; then
+              UNITY_CLI="$p"
+              break
+            fi
+          done
+          if [ -z "$UNITY_CLI" ]; then
+            UNITY_CLI=$(find "$HOME" -name "unity" -type f 2>/dev/null | head -1)
+          fi
+          echo "Unity CLI: $UNITY_CLI"
+          chmod +x "$UNITY_CLI"
+
+          # Écrire le fichier de licence .ulf avec printf (pas echo pour éviter les escapes)
+          printf '%s' "$UNITY_LICENSE" > /tmp/Unity_lic.ulf
+          echo "Fichier .ulf size: $(wc -c < /tmp/Unity_lic.ulf)"
+          sudo mkdir -p "/Library/Application Support/Unity"
+          sudo cp /tmp/Unity_lic.ulf "/Library/Application Support/Unity/Unity_lic.ulf"
+
+          # ACTIVATION OFFLINE via le fichier .ulf.
+          # Le .ulf doit être généré pour le MachineID de cette machine (via le flux .alf).
+          echo "=== License activate --file (offline .ulf) ==="
+          "$UNITY_CLI" license activate --file /tmp/Unity_lic.ulf --non-interactive 2>&1 || true
+
+          # Vérifier le statut de la licence
+          echo "=== License status ==="
+          STATUS=$("$UNITY_CLI" license status 2>&1)
+          echo "$STATUS"
+          if printf '%s' "$STATUS" | grep -qi "none active"; then
+            echo ""
+            echo "### LICENSE ACTIVATION FAILED - MANUAL STEP REQUIRED ###"
+            echo "1. Download the 'unity-license-request' artifact (.alf file) generated by this run."
+            echo "2. Upload it at https://license.unity3d.com/manual with your Unity account."
+            echo "3. Download the returned .ulf file."
+            echo "4. Update the UNITY_LICENSE secret in GitHub (Settings > Secrets and variables > Actions) with this new .ulf."
+            echo "5. Re-run the workflow."
+            echo ""
+            echo "NOTE: GitHub-hosted runners are ephemeral (different MachineID each run)."
+            echo "For repeatable builds without a manual step every time, use a self-hosted runner"
+            echo "on a stable macOS machine: the .ulf generated once there will persist."
+            exit 1
+          else
+            echo "License activated successfully."
+          fi
+
+      - name: Build Unity iOS Project
+        run: |
+          echo "Using Unity at: $UNITY_PATH"
+          ls -la "$UNITY_PATH"
+
+          "$UNITY_PATH" \
+            -projectPath . \
+            -executeMethod MitLife.Editor.BuildMitLife.BuildIPABatch \
+            -batchmode \
+            -quit \
+            -nographics \
+            -logFile Build/UnityBuild.log
+
+          echo "=== Build exit code: $? ==="
+
+      - name: Build XCArchive & Export IPA
+        run: |
+          chmod +x Scripts/build_ios.sh
+          ./Scripts/build_ios.sh
+
+      - name: Upload IPA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MitLife-IPA
+          path: Build/MitLife.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Build Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Build-Logs
+          path: |
+            Build/*.log
+            Logs/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "=== Build Summary ==="
+          echo "Unity: 6000.3.9f1"
+          echo "Target: iOS"
+          echo "Build type: ${{ github.event.inputs.build_type || 'Release' }}"
+          echo "=== Done ==="

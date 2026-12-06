@@ -1,0 +1,27 @@
+{
+    "name": "Assembly-CSharp",
+    "rootNamespace": "",
+    "references": [
+        "UnityEngine.CoreModule",
+        "UnityEngine.UI",
+        "UnityEngine.PhysicsModule",
+        "UnityEngine.Physics2DModule",
+        "UnityEngine.AnimationModule",
+        "UnityEngine.AudioModule",
+        "UnityEngine.UIElementsModule",
+        "UnityEngine.InputForUIModule",
+        "UnityEngine.TextRenderingModule",
+        "UnityEngine.JSONSerializeModule",
+        "UnityEngine.AssetBundleModule",
+        "UnityEngine.UnityWebRequestModule"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

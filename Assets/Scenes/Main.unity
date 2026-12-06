@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:UnityEngine.Object
+--- !u!114 &11400000
+scene:
+  m_SceneVersion: 2
+  m_RootObject: {fileID: 11400000}
+  m_SpawnDate: 0
+--- !u!4 &11400000
+GameObject:
+  m_ObjectHideFlags: 0
+  serializedVersion: 5
+  m_Component:
+    - {fileID: 1,11400000, 1,0,0,0,0,0,0,1}
+  m_Name: (Root)
+  m_Layer: 0
+  m_Tag: <No Tags>
+--- !u!1 &1
+Transform:
+  m_ObjectHideFlags: 0
+  serializedVersion: 3
+  m_Component: []
+  m_GameObject: {fileID: 11400000}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0

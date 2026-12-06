@@ -1,0 +1,37 @@
+# Fichiers de décompilation Ghidra
+ghidra_bodies/
+ghidra_proj_*/
+ghidra_tmp_*/
+rva_bodies_v2.zip
+rva_bodies_v3/
+rvas_batches/
+rvas_batches_retry/
+rvas_per_chunk_new/
+script_classes/
+
+# Archives
+BitLife-Source.zip
+BitLife-Source-complete.tar.gz
+
+# Build outputs
+Build/
+Library/
+Temp/
+Logs/
+
+# Unity
+*.csproj
+*.sln
+*.user
+*.unityproj
+
+# Caches
+.cache/
+.vscode/
+.idea/
+
+# Logs et artefacts
+*.log
+*.app
+*.xcarchive
+*.ipa
