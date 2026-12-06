@@ -67,16 +67,38 @@ def find_or_create_project():
     log(f"Projets existants: {len(items)}")
     for p in items:
         name = (p.get("name") or "").lower()
+        log(f"  projet: name={p.get('name')} guid={p.get('guid')} id={p.get('id')} projectid={p.get('projectid')}")
         if name == "mitlife":
-            pid = p.get("guid") or p.get("id")
-            log(f"Projet MitLife trouvé: id={pid} name={p.get('name')}")
             return p
 
-    log("Projet MitLife introuvable, création...")
-    body = {"name": "MitLife"}
+    # Si un seul projet existe, l'utiliser (peu importe le nom)
+    if len(items) == 1:
+        p = items[0]
+        log(f"Projet existant unique utilisé: name={p.get('name')}")
+        return p
+
+    # Sinon, créer un projet complet
+    log("Création du projet MitLife...")
+    body = {
+        "name": "MitLife",
+        "coppa": False,
+        "disabled": False,
+        "disableNotifications": False,
+        "generateShareLinks": True,
+        "buildTimeoutMinutes": 120,
+        "settings": {
+            "remoteCacheStrategy": "library",
+            "cacheCompressionLevel": "1",
+            "artifactCompressionLevel": "1",
+            "scm": {
+                "type": "git",
+                "url": REPO_URL,
+                "shallowclone": True,
+            }
+        }
+    }
     p = api("POST", f"/orgs/{ORG_ID}/projects", body)
-    pid = p.get("guid") or p.get("id")
-    log(f"Projet créé: id={pid} name={p.get('name')}")
+    log(f"Projet créé: {json.dumps(p)[:300]}")
     return p
 
 
@@ -86,9 +108,8 @@ def find_or_create_build_target(project_id):
     items = extract_items(resp)
     log(f"Build targets existants: {len(items)}")
     for bt in items:
-        if bt.get("platform", "").lower() == "ios":
-            tid = bt.get("id") or bt.get("buildtargetid")
-            log(f"Build target iOS trouvé: id={tid} name={bt.get('name')}")
+        log(f"  target: name={bt.get('name')} platform={bt.get('platform')} id={bt.get('id')} buildtargetid={bt.get('buildtargetid')}")
+        if (bt.get("platform") or "").lower() == "ios":
             return bt
 
     log("Build target iOS introuvable, création...")
