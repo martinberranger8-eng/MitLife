@@ -13,7 +13,7 @@ namespace MitLife.Editor
     [InitializeOnLoad]
     public static class ProjectBootstrap
     {
-        private const string BundleId = "com.martinberranger.mitlife";
+        private const string BundleId = "com.anonymousdev-1.mitlife";
         private const string ScenePath = "Assets/Scenes/Main.unity";
 
         static ProjectBootstrap()

@@ -32,7 +32,7 @@ jobs:
           REPO_URL: https://github.com/martinberranger8-eng/MitLife.git
           BRANCH: main
           UNITY_VERSION: 6000.3.9f1
-          BUNDLE_ID: com.martinberranger.mitlife
+          BUNDLE_ID: com.anonymousdev-1.mitlife
           POLL_INTERVAL: 60
           MAX_POLLS: 200
         run: |

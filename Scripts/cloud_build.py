@@ -20,7 +20,7 @@ ORG_ID = os.environ.get("ORG_ID", "9072489436278")
 REPO_URL = os.environ["REPO_URL"]
 BRANCH = os.environ.get("BRANCH", "main")
 UNITY_VERSION = os.environ.get("UNITY_VERSION", "6000.3.9f1")
-BUNDLE_ID = os.environ.get("BUNDLE_ID", "com.martinberranger.mitlife")
+BUNDLE_ID = os.environ.get("BUNDLE_ID", "com.anonymousdev-1.mitlife")
 POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", "60"))
 MAX_POLLS = int(os.environ.get("MAX_POLLS", "200"))  # ~3h30 max
 

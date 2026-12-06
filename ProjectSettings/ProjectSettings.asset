@@ -6,7 +6,7 @@ ProjectSettings:
   serializedVersion: 12
   productName: MitLife
   companyName: martinberranger
-  bundleIdentifier: com.martinberranger.mitlife
+  bundleIdentifier: com.anonymousdev-1.mitlife
   bundleVersion: 1.0.0
   AndroidMinSdkVersion: 19
   AndroidTargetSdkVersion: 33
